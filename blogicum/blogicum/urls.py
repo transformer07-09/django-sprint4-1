@@ -9,7 +9,7 @@ handler500 = 'pages.views.server_error'
 handler404 = 'pages.views.page_not_found'
 
 urlpatterns = [
-    
+
     path(
         'auth/registration/',
         CreateView.as_view(
@@ -17,9 +17,9 @@ urlpatterns = [
             form_class=UserCreationForm,
             success_url=reverse_lazy('blog:index'),
         ),
-            name = 'registration'),
+        name='registration'),
     path('auth/', include('django.contrib.auth.urls')),
     path('admin/', admin.site.urls),
     path('pages/', include('pages.urls')),
     path('', include('blog.urls')),
-]  + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT) 
+] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
