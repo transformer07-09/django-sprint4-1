@@ -12,12 +12,12 @@ urlpatterns = [
     path('posts/<int:id_post>/delete/', views.delete_post, name='delete_post'),
     path('posts/<int:id_post>/comment/', views.add_comment, name='add_comment'),
     path(
-        'posts/<int:id>/edit_comment/<int:comment_id>/',
+        'posts/<int:id_post>/edit_comment/<int:comment_id>/',
         views.edit_comment,
         name='edit_comment',
     ),
     path(
-        'posts/<int:id>/delete_comment/<int:comment_id>/',
+        'posts/<int:id_post>/delete_comment/<int:comment_id>/',
         views.delete_comment,
         name='delete_comment',
     ),
