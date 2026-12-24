@@ -13,15 +13,15 @@ POSTS_PER_PAGE = 10
 
 
 def get_published_posts():
-    return (
+    posts = (
         Post.objects.select_related('category', 'location', 'author')
         .filter(
             is_published=True,
             category__is_published=True,
             pub_date__lte=timezone.now(),
         )
-        .annotate(comment_count=Count('comments'))
     )
+    return with_comment_count(posts).order_by('-pub_date')
 
 
 def paginate_posts(request, posts):
@@ -61,8 +61,6 @@ def profile(request, username):
     posts = (
         Post.objects.select_related('category', 'location', 'author')
         .filter(author=profile_user)
-        .annotate(comment_count=Count('comments'))
-        .order_by('-pub_date')
     )
     if request.user != profile_user:
         posts = posts.filter(
@@ -70,6 +68,7 @@ def profile(request, username):
             category__is_published=True,
             pub_date__lte=timezone.now(),
         )
+    posts = with_comment_count(posts).order_by('-pub_date')
     paginator = Paginator(posts, POSTS_PER_PAGE)
     page_number = request.GET.get('page')
     page_obj = paginator.get_page(page_number)
@@ -100,10 +99,10 @@ def create_post(request):
     return render(request, 'blog/create.html', {'form': form})
 
 
-def post_detail(request, id):
-    post = get_object_or_404(Post, pk=id)
+def post_detail(request, id_post):
+    post = get_object_or_404(Post, pk=id_post)
     if post.author != request.user:
-        post = get_object_or_404(get_published_posts(), pk=id)
+        post = get_object_or_404(get_published_posts(), pk=id_post)
     context = {
         'post': post,
         'form': CommentForm(),
@@ -112,10 +111,10 @@ def post_detail(request, id):
     return render(request, 'blog/detail.html', context)
 
 
-def edit_post(request, id):
-    post = get_object_or_404(Post, pk=id)
+def edit_post(request, id_post):
+    post = get_object_or_404(Post, pk=id_post)
     if post.author != request.user:
-        return redirect('blog:post_detail', id=id)
+        return redirect('blog:post_detail', id_post=id_post)
     form = PostForm(
         request.POST or None,
         files=request.FILES or None,
@@ -124,15 +123,15 @@ def edit_post(request, id):
     context = {'form': form}
     if form.is_valid():
         form.save()
-        return redirect('blog:post_detail', id=id)
+        return redirect('blog:post_detail', id_post=id_post)
     return render(request, 'blog/create.html', context)
 
 
 @login_required
-def delete_post(request, id):
-    post = get_object_or_404(Post, pk=id)
+def delete_post(request, id_post):
+    post = get_object_or_404(Post, pk=id_post)
     if post.author != request.user:
-        return redirect('blog:post_detail', id=id)
+        return redirect('blog:post_detail', id_post=id_post)
     form = PostForm(instance=post)
     if request.method == 'POST':
         post.delete()
@@ -141,26 +140,26 @@ def delete_post(request, id):
 
 
 @login_required
-def add_comment(request, id):
-    post = get_object_or_404(Post, pk=id)
+def add_comment(request, id_post):
+    post = get_object_or_404(Post, pk=id_post)
     form = CommentForm(request.POST or None)
     if form.is_valid():
         comment = form.save(commit=False)
         comment.author = request.user
         comment.post = post
         comment.save()
-    return redirect('blog:post_detail', id=id)
+    return redirect('blog:post_detail', id_post=id_post)
 
 
 @login_required
-def edit_comment(request, id, comment_id):
-    comment = get_object_or_404(Comment, pk=comment_id, post_id=id)
+def edit_comment(request, id_post, comment_id):
+    comment = get_object_or_404(Comment, pk=comment_id, post_id=id_post)
     if comment.author != request.user:
-        return redirect('blog:post_detail', id=id)
+        return redirect('blog:post_detail', id_post=id_post)
     form = CommentForm(request.POST or None, instance=comment)
     if form.is_valid():
         form.save()
-        return redirect('blog:post_detail', id=id)
+        return redirect('blog:post_detail', id_post=id_post)
     return render(
         request,
         'blog/comment.html',
@@ -169,11 +168,16 @@ def edit_comment(request, id, comment_id):
 
 
 @login_required
-def delete_comment(request, id, comment_id):
-    comment = get_object_or_404(Comment, pk=comment_id, post_id=id)
+def delete_comment(request, id_post, comment_id):
+    comment = get_object_or_404(Comment, pk=comment_id, post_id=id_post)
     if comment.author != request.user:
-        return redirect('blog:post_detail', id=id)
+        return redirect('blog:post_detail', id_post=id_post)
     if request.method == 'POST':
         comment.delete()
-        return redirect('blog:post_detail', id=id)
+        return redirect('blog:post_detail', id_post=id_post)
     return render(request, 'blog/comment.html', {'comment': comment})
+
+
+def with_comment_count(queryset):
+    """Аннотирует queryset числом комментариев (comment_count)."""
+    return queryset.annotate(comment_count=Count('comments'))
